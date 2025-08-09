@@ -135,8 +135,8 @@ const FlappyGame = () => {
     bird.velocity += GRAVITY;
     bird.y += bird.velocity;
     
-    // Update background
-    gameObjects.current.backgroundX -= 1;
+    // Update background (slower scroll for parallax)
+    gameObjects.current.backgroundX -= 0.5;
     if (gameObjects.current.backgroundX <= -CANVAS_WIDTH) {
       gameObjects.current.backgroundX = 0;
     }
