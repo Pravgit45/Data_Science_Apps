@@ -212,19 +212,22 @@ const FlappyGame = () => {
     
     const ctx = canvas.getContext('2d');
     
-    // Clear canvas with gradient background
-    const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
-    gradient.addColorStop(0, '#87CEEB');
-    gradient.addColorStop(1, '#98FB98');
-    ctx.fillStyle = gradient;
+    // Clear canvas with sky blue background (original colors)
+    ctx.fillStyle = '#70C5CE';
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     
-    // Draw animated background elements
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-    for (let i = 0; i < 5; i++) {
-      const x = (gameObjects.current.backgroundX + i * 200) % CANVAS_WIDTH;
+    // Draw ground
+    ctx.fillStyle = '#DED895';
+    ctx.fillRect(0, CANVAS_HEIGHT - 100, CANVAS_WIDTH, 100);
+    
+    // Draw simple moving clouds
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+    for (let i = 0; i < 3; i++) {
+      const x = (gameObjects.current.backgroundX + i * 300) % (CANVAS_WIDTH + 100);
       ctx.beginPath();
-      ctx.arc(x, 100 + Math.sin(Date.now() * 0.001 + i) * 20, 30, 0, Math.PI * 2);
+      ctx.arc(x, 80 + i * 20, 25, 0, Math.PI * 2);
+      ctx.arc(x + 25, 80 + i * 20, 35, 0, Math.PI * 2);
+      ctx.arc(x + 50, 80 + i * 20, 25, 0, Math.PI * 2);
       ctx.fill();
     }
     
