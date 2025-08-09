@@ -1,0 +1,368 @@
+import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { Button } from './ui/button';
+import { Card } from './ui/card';
+import { Trophy, Pause, Play, RotateCcw } from 'lucide-react';
+
+const FlappyGame = () => {
+  const canvasRef = useRef(null);
+  const gameLoopRef = useRef(null);
+  const soundsRef = useRef({});
+  
+  const [gameState, setGameState] = useState('menu'); // menu, playing, paused, gameOver
+  const [score, setScore] = useState(0);
+  const [highScore, setHighScore] = useState(() => {
+    return parseInt(localStorage.getItem('flappyHighScore') || '0');
+  });
+  
+  // Game objects
+  const gameObjects = useRef({
+    bird: {
+      x: 100,
+      y: 300,
+      velocity: 0,
+      size: 30
+    },
+    pipes: [],
+    backgroundX: 0
+  });
+  
+  // Game settings
+  const GRAVITY = 0.5;
+  const JUMP_FORCE = -10;
+  const PIPE_WIDTH = 60;
+  const PIPE_GAP = 200;
+  const PIPE_SPEED = 3;
+  const CANVAS_WIDTH = 800;
+  const CANVAS_HEIGHT = 600;
+
+  // Initialize sounds
+  const initializeSounds = useCallback(() => {
+    const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    
+    // Create sound effects using Web Audio API
+    const createTone = (frequency, duration, type = 'sine') => {
+      return () => {
+        const oscillator = audioContext.createOscillator();
+        const gainNode = audioContext.createGain();
+        
+        oscillator.connect(gainNode);
+        gainNode.connect(audioContext.destination);
+        
+        oscillator.frequency.setValueAtTime(frequency, audioContext.currentTime);
+        oscillator.type = type;
+        
+        gainNode.gain.setValueAtTime(0.1, audioContext.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + duration);
+        
+        oscillator.start(audioContext.currentTime);
+        oscillator.stop(audioContext.currentTime + duration);
+      };
+    };
+    
+    soundsRef.current = {
+      flap: createTone(400, 0.1),
+      score: createTone(800, 0.2),
+      hit: createTone(150, 0.5, 'sawtooth'),
+      gameOver: createTone(200, 1.0, 'triangle')
+    };
+  }, []);
+
+  // Bird jump function
+  const jump = useCallback(() => {
+    if (gameState === 'playing') {
+      gameObjects.current.bird.velocity = JUMP_FORCE;
+      soundsRef.current.flap?.();
+    }
+  }, [gameState]);
+
+  // Event listeners
+  useEffect(() => {
+    const handleKeyPress = (e) => {
+      if (e.key.toLowerCase() === 'd') {
+        jump();
+      }
+      if (e.key === ' ' && gameState === 'menu') {
+        startGame();
+      }
+    };
+    
+    const handleClick = () => {
+      if (gameState === 'playing') {
+        jump();
+      }
+    };
+    
+    window.addEventListener('keydown', handleKeyPress);
+    window.addEventListener('click', handleClick);
+    
+    return () => {
+      window.removeEventListener('keydown', handleKeyPress);
+      window.removeEventListener('click', handleClick);
+    };
+  }, [jump, gameState]);
+
+  // Initialize game
+  const startGame = useCallback(() => {
+    setGameState('playing');
+    setScore(0);
+    gameObjects.current = {
+      bird: { x: 100, y: 300, velocity: 0, size: 30 },
+      pipes: [],
+      backgroundX: 0
+    };
+  }, []);
+
+  const pauseGame = () => setGameState('paused');
+  const resumeGame = () => setGameState('playing');
+  
+  const resetGame = () => {
+    setGameState('menu');
+    setScore(0);
+  };
+
+  // Game logic
+  const updateGame = useCallback(() => {
+    if (gameState !== 'playing') return;
+    
+    const { bird, pipes } = gameObjects.current;
+    
+    // Update bird physics
+    bird.velocity += GRAVITY;
+    bird.y += bird.velocity;
+    
+    // Update background
+    gameObjects.current.backgroundX -= 1;
+    if (gameObjects.current.backgroundX <= -CANVAS_WIDTH) {
+      gameObjects.current.backgroundX = 0;
+    }
+    
+    // Generate pipes
+    if (pipes.length === 0 || pipes[pipes.length - 1].x < CANVAS_WIDTH - 300) {
+      const gapY = Math.random() * (CANVAS_HEIGHT - PIPE_GAP - 100) + 50;
+      pipes.push({
+        x: CANVAS_WIDTH,
+        gapY: gapY,
+        passed: false
+      });
+    }
+    
+    // Update pipes and check scoring
+    pipes.forEach((pipe, index) => {
+      pipe.x -= PIPE_SPEED;
+      
+      // Check if bird passed pipe
+      if (!pipe.passed && bird.x > pipe.x + PIPE_WIDTH) {
+        pipe.passed = true;
+        setScore(prev => {
+          const newScore = prev + 1;
+          if (newScore > highScore) {
+            setHighScore(newScore);
+            localStorage.setItem('flappyHighScore', newScore.toString());
+          }
+          return newScore;
+        });
+        soundsRef.current.score?.();
+      }
+    });
+    
+    // Remove off-screen pipes
+    gameObjects.current.pipes = pipes.filter(pipe => pipe.x > -PIPE_WIDTH);
+    
+    // Collision detection
+    const checkCollision = () => {
+      // Ground and ceiling collision
+      if (bird.y + bird.size > CANVAS_HEIGHT || bird.y < 0) {
+        return true;
+      }
+      
+      // Pipe collision
+      return pipes.some(pipe => {
+        const birdLeft = bird.x;
+        const birdRight = bird.x + bird.size;
+        const birdTop = bird.y;
+        const birdBottom = bird.y + bird.size;
+        
+        const pipeLeft = pipe.x;
+        const pipeRight = pipe.x + PIPE_WIDTH;
+        
+        if (birdRight > pipeLeft && birdLeft < pipeRight) {
+          return birdTop < pipe.gapY || birdBottom > pipe.gapY + PIPE_GAP;
+        }
+        return false;
+      });
+    };
+    
+    if (checkCollision()) {
+      soundsRef.current.hit?.();
+      setTimeout(() => soundsRef.current.gameOver?.(), 100);
+      setGameState('gameOver');
+    }
+  }, [gameState, highScore]);
+
+  // Rendering function
+  const render = useCallback(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    
+    const ctx = canvas.getContext('2d');
+    
+    // Clear canvas with gradient background
+    const gradient = ctx.createLinearGradient(0, 0, 0, CANVAS_HEIGHT);
+    gradient.addColorStop(0, '#87CEEB');
+    gradient.addColorStop(1, '#98FB98');
+    ctx.fillStyle = gradient;
+    ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
+    
+    // Draw animated background elements
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+    for (let i = 0; i < 5; i++) {
+      const x = (gameObjects.current.backgroundX + i * 200) % CANVAS_WIDTH;
+      ctx.beginPath();
+      ctx.arc(x, 100 + Math.sin(Date.now() * 0.001 + i) * 20, 30, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
+    // Draw bird with gradient and animation
+    const { bird } = gameObjects.current;
+    const birdGradient = ctx.createRadialGradient(
+      bird.x + bird.size/2, bird.y + bird.size/2, 0,
+      bird.x + bird.size/2, bird.y + bird.size/2, bird.size/2
+    );
+    birdGradient.addColorStop(0, '#FFD700');
+    birdGradient.addColorStop(1, '#FFA500');
+    
+    ctx.save();
+    ctx.translate(bird.x + bird.size/2, bird.y + bird.size/2);
+    ctx.rotate(bird.velocity * 0.05);
+    ctx.fillStyle = birdGradient;
+    ctx.fillRect(-bird.size/2, -bird.size/2, bird.size, bird.size);
+    ctx.restore();
+    
+    // Draw pipes with gradient
+    const pipeGradient = ctx.createLinearGradient(0, 0, PIPE_WIDTH, 0);
+    pipeGradient.addColorStop(0, '#228B22');
+    pipeGradient.addColorStop(1, '#32CD32');
+    
+    gameObjects.current.pipes.forEach(pipe => {
+      ctx.fillStyle = pipeGradient;
+      // Top pipe
+      ctx.fillRect(pipe.x, 0, PIPE_WIDTH, pipe.gapY);
+      // Bottom pipe
+      ctx.fillRect(pipe.x, pipe.gapY + PIPE_GAP, PIPE_WIDTH, CANVAS_HEIGHT - pipe.gapY - PIPE_GAP);
+      
+      // Pipe highlights
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
+      ctx.fillRect(pipe.x, 0, 5, pipe.gapY);
+      ctx.fillRect(pipe.x, pipe.gapY + PIPE_GAP, 5, CANVAS_HEIGHT - pipe.gapY - PIPE_GAP);
+    });
+  }, []);
+
+  // Game loop
+  useEffect(() => {
+    const gameLoop = () => {
+      updateGame();
+      render();
+      gameLoopRef.current = requestAnimationFrame(gameLoop);
+    };
+    
+    if (gameState === 'playing') {
+      gameLoop();
+    } else {
+      render();
+    }
+    
+    return () => {
+      if (gameLoopRef.current) {
+        cancelAnimationFrame(gameLoopRef.current);
+      }
+    };
+  }, [updateGame, render, gameState]);
+
+  // Initialize sounds on component mount
+  useEffect(() => {
+    initializeSounds();
+  }, [initializeSounds]);
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-to-br from-blue-400 via-purple-500 to-pink-500 p-4">
+      <Card className="p-6 bg-white/90 backdrop-blur-sm shadow-2xl">
+        <div className="flex justify-between items-center mb-4">
+          <div className="flex items-center gap-4">
+            <h1 className="text-3xl font-bold bg-gradient-to-r from-yellow-500 to-orange-500 bg-clip-text text-transparent">
+              Flappy Bird
+            </h1>
+            <div className="flex items-center gap-2">
+              <Trophy className="text-yellow-500 w-5 h-5" />
+              <span className="font-bold">High: {highScore}</span>
+            </div>
+          </div>
+          <div className="text-2xl font-bold text-blue-600">
+            Score: {score}
+          </div>
+        </div>
+        
+        <div className="relative">
+          <canvas
+            ref={canvasRef}
+            width={CANVAS_WIDTH}
+            height={CANVAS_HEIGHT}
+            className="border-4 border-gray-300 rounded-lg shadow-inner"
+            style={{ display: 'block' }}
+          />
+          
+          {gameState === 'menu' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 rounded-lg backdrop-blur-sm">
+              <h2 className="text-4xl font-bold text-white mb-4">Ready to Fly?</h2>
+              <p className="text-white mb-6">Press 'D' key or click to flap!</p>
+              <Button onClick={startGame} size="lg" className="bg-gradient-to-r from-green-400 to-blue-500 hover:from-green-500 hover:to-blue-600">
+                Start Game
+              </Button>
+            </div>
+          )}
+          
+          {gameState === 'paused' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 rounded-lg backdrop-blur-sm">
+              <h2 className="text-4xl font-bold text-white mb-6">Paused</h2>
+              <Button onClick={resumeGame} size="lg" className="bg-gradient-to-r from-green-400 to-blue-500">
+                <Play className="w-4 h-4 mr-2" />
+                Resume
+              </Button>
+            </div>
+          )}
+          
+          {gameState === 'gameOver' && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/50 rounded-lg backdrop-blur-sm">
+              <h2 className="text-4xl font-bold text-red-500 mb-4">Game Over!</h2>
+              <p className="text-white mb-2">Final Score: {score}</p>
+              {score === highScore && (
+                <p className="text-yellow-400 mb-4 font-bold">🎉 New High Score! 🎉</p>
+              )}
+              <div className="flex gap-4">
+                <Button onClick={startGame} size="lg" className="bg-gradient-to-r from-green-400 to-blue-500">
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                  Try Again
+                </Button>
+                <Button onClick={resetGame} variant="outline" size="lg">
+                  Back to Menu
+                </Button>
+              </div>
+            </div>
+          )}
+        </div>
+        
+        <div className="flex justify-between items-center mt-4">
+          <div className="text-sm text-gray-600">
+            Controls: Press 'D' or click to flap
+          </div>
+          {gameState === 'playing' && (
+            <Button onClick={pauseGame} variant="outline" size="sm">
+              <Pause className="w-4 h-4" />
+            </Button>
+          )}
+        </div>
+      </Card>
+    </div>
+  );
+};
+
+export default FlappyGame;
