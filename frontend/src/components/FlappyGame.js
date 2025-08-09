@@ -283,22 +283,24 @@ const FlappyGame = () => {
     
     ctx.restore();
     
-    // Draw pipes with gradient
-    const pipeGradient = ctx.createLinearGradient(0, 0, PIPE_WIDTH, 0);
-    pipeGradient.addColorStop(0, '#228B22');
-    pipeGradient.addColorStop(1, '#32CD32');
+    // Draw pipes (original green color)
+    ctx.fillStyle = '#5CB85C';
     
     gameObjects.current.pipes.forEach(pipe => {
-      ctx.fillStyle = pipeGradient;
       // Top pipe
       ctx.fillRect(pipe.x, 0, PIPE_WIDTH, pipe.gapY);
-      // Bottom pipe
+      // Bottom pipe  
       ctx.fillRect(pipe.x, pipe.gapY + PIPE_GAP, PIPE_WIDTH, CANVAS_HEIGHT - pipe.gapY - PIPE_GAP);
       
-      // Pipe highlights
-      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
-      ctx.fillRect(pipe.x, 0, 5, pipe.gapY);
-      ctx.fillRect(pipe.x, pipe.gapY + PIPE_GAP, 5, CANVAS_HEIGHT - pipe.gapY - PIPE_GAP);
+      // Pipe caps (wider rectangles at ends)
+      ctx.fillStyle = '#4CAF50';
+      // Top cap
+      ctx.fillRect(pipe.x - 5, pipe.gapY - 30, PIPE_WIDTH + 10, 30);
+      // Bottom cap
+      ctx.fillRect(pipe.x - 5, pipe.gapY + PIPE_GAP, PIPE_WIDTH + 10, 30);
+      
+      // Reset color for next pipe
+      ctx.fillStyle = '#5CB85C';
     });
   }, []);
 
