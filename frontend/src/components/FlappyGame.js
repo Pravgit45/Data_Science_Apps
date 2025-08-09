@@ -231,20 +231,56 @@ const FlappyGame = () => {
       ctx.fill();
     }
     
-    // Draw bird with gradient and animation
+    // Draw bird (original Flappy Bird style)
     const { bird } = gameObjects.current;
-    const birdGradient = ctx.createRadialGradient(
-      bird.x + bird.size/2, bird.y + bird.size/2, 0,
-      bird.x + bird.size/2, bird.y + bird.size/2, bird.size/2
-    );
-    birdGradient.addColorStop(0, '#FFD700');
-    birdGradient.addColorStop(1, '#FFA500');
     
     ctx.save();
     ctx.translate(bird.x + bird.size/2, bird.y + bird.size/2);
-    ctx.rotate(bird.velocity * 0.05);
-    ctx.fillStyle = birdGradient;
-    ctx.fillRect(-bird.size/2, -bird.size/2, bird.size, bird.size);
+    
+    // Rotate bird based on velocity for more realistic flight
+    const rotation = Math.max(-0.5, Math.min(0.5, bird.velocity * 0.05));
+    ctx.rotate(rotation);
+    
+    // Draw bird body (round yellow)
+    ctx.fillStyle = '#FFD700';
+    ctx.beginPath();
+    ctx.arc(0, 0, bird.size/2, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Bird outline
+    ctx.strokeStyle = '#FFA500';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    
+    // Draw bird beak
+    ctx.fillStyle = '#FF8C00';
+    ctx.beginPath();
+    ctx.moveTo(bird.size/2 - 5, -3);
+    ctx.lineTo(bird.size/2 + 8, 0);
+    ctx.lineTo(bird.size/2 - 5, 3);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Draw bird eye
+    ctx.fillStyle = 'white';
+    ctx.beginPath();
+    ctx.arc(5, -5, 6, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Eye pupil
+    ctx.fillStyle = 'black';
+    ctx.beginPath();
+    ctx.arc(7, -3, 3, 0, Math.PI * 2);
+    ctx.fill();
+    
+    // Wing animation based on flap
+    if (bird.velocity < 0) {
+      ctx.fillStyle = '#FFB347';
+      ctx.beginPath();
+      ctx.ellipse(-5, 5, 8, 12, Math.PI * 0.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    
     ctx.restore();
     
     // Draw pipes with gradient
