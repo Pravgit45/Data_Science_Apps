@@ -152,8 +152,9 @@ const FlappyGame = () => {
     }
     
     // Update pipes and check scoring
+    const currentSpeed = getCurrentSpeed();
     pipes.forEach((pipe, index) => {
-      pipe.x -= PIPE_SPEED;
+      pipe.x -= currentSpeed;
       
       // Check if bird passed pipe
       if (!pipe.passed && bird.x > pipe.x + PIPE_WIDTH) {
