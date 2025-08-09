@@ -343,10 +343,18 @@ const FlappyGame = () => {
               <span className="font-bold">High: {highScore}</span>
             </div>
           </div>
-          <div className="text-2xl font-bold text-blue-600">
+          <div className="text-2xl font-bold text-green-600">
             Score: {score}
           </div>
         </div>
+        
+        {gameState === 'playing' && (
+          <div className="text-center mb-2">
+            <span className="text-sm text-gray-600">
+              Speed: {getCurrentSpeed().toFixed(1)}x
+            </span>
+          </div>
+        )}
         
         <div className="relative">
           <canvas
