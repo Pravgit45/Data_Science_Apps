@@ -141,8 +141,9 @@ const FlappyGame = () => {
       gameObjects.current.backgroundX = 0;
     }
     
-    // Generate pipes
-    if (pipes.length === 0 || pipes[pipes.length - 1].x < CANVAS_WIDTH - 300) {
+    // Generate pipes (closer together as speed increases)
+    const pipeDistance = Math.max(200, 350 - Math.floor(score / 3) * 20);
+    if (pipes.length === 0 || pipes[pipes.length - 1].x < CANVAS_WIDTH - pipeDistance) {
       const gapY = Math.random() * (CANVAS_HEIGHT - PIPE_GAP - 100) + 50;
       pipes.push({
         x: CANVAS_WIDTH,
