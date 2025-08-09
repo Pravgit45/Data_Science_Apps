@@ -28,12 +28,17 @@ const FlappyGame = () => {
   
   // Game settings
   const GRAVITY = 0.5;
-  const JUMP_FORCE = -10;
-  const PIPE_WIDTH = 60;
-  const PIPE_GAP = 200;
-  const PIPE_SPEED = 3;
+  const JUMP_FORCE = -8;
+  const PIPE_WIDTH = 80;
+  const PIPE_GAP = 150;
+  const BASE_PIPE_SPEED = 2;
   const CANVAS_WIDTH = 800;
   const CANVAS_HEIGHT = 600;
+  
+  // Progressive difficulty - speed increases with score
+  const getCurrentSpeed = () => {
+    return BASE_PIPE_SPEED + Math.floor(score / 5) * 0.5;
+  };
 
   // Initialize sounds
   const initializeSounds = useCallback(() => {
